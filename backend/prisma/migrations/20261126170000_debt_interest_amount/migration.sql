@@ -1,0 +1,1 @@
+ALTER TABLE "debts" ADD COLUMN "interest_amount" DECIMAL(20,4) NOT NULL DEFAULT 0;

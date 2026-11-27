@@ -1,0 +1,57 @@
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - pesatrack_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pesatrack -d pesatrack"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+    networks:
+      - pesatrack_internal
+
+  backend:
+    build:
+      context: ./backend
+    image: pesatrack-backend:prod
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_OPTIONS: --max-old-space-size=256
+    volumes:
+      - pesatrack_uploads:/app/uploads
+    depends_on:
+      database:
+        condition: service_healthy
+    mem_limit: 384m
+    networks:
+      - pesatrack_internal
+
+  frontend:
+    build:
+      context: ./frontend
+    image: pesatrack-frontend:prod
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    mem_limit: 64m
+    networks:
+      - pesatrack_internal
+
+volumes:
+  pesatrack_data:
+  pesatrack_uploads:
+
+networks:
+  pesatrack_internal:
+    driver: bridge

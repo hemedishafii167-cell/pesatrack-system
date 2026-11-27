@@ -1,0 +1,50 @@
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pesatrack}
+      POSTGRES_USER: ${POSTGRES_USER:-pesatrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pesatrack_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://pesatrack:change_me_local_only@database:5432/pesatrack?schema=public}
+      PORT: 3000
+      UPLOAD_DIR: /app/uploads
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      NOTIFICATION_SCAN_INTERVAL_MS: ${NOTIFICATION_SCAN_INTERVAL_MS:-300000}
+      AI_PROVIDER_API_KEY: ${AI_PROVIDER_API_KEY:-}
+      AI_PROVIDER_BASE_URL: ${AI_PROVIDER_BASE_URL:-https://api.openai.com/v1/chat/completions}
+      AI_PROVIDER_NAME: ${AI_PROVIDER_NAME:-OpenAI-compatible}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+    ports:
+      - "3000:3000"
+    volumes:
+      - pesatrack_uploads:/app/uploads
+    depends_on:
+      database:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  pesatrack_data:
+  pesatrack_uploads:
